@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "purpleclient",
+  "version": "${version}",
+  "name": "Purple Client",
+  "description": "Lightweight CPS, FPS and keystrokes HUD.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.purpleclient.PurpleClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
