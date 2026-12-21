@@ -32,7 +32,7 @@ public final class PurpleClient implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.getWindow() == null) return;
 
-        long window = mc.getWindow().getWindow();
+        long window = mc.getWindow().getHandle();
         long now = System.nanoTime();
 
         // Do not count clicks or held keys while Minecraft is unfocused.
