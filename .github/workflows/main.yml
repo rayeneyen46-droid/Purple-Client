@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 jobs:
@@ -13,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java 21
@@ -27,11 +28,11 @@ jobs:
         with:
           gradle-version: '8.14'
 
-      - name: Build
+      - name: Build Purple Client
         working-directory: ./Purple-Client-GitHub-ready
         run: gradle build
 
-      - name: Upload JAR
+      - name: Upload Purple Client JAR
         uses: actions/upload-artifact@v4
         with:
           name: Purple-Client-JAR
