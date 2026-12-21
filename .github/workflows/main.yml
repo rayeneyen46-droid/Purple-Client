@@ -4,7 +4,8 @@ name: Build Purple Client
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -14,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,14 +24,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.1'
+          gradle-version: '8.14'
 
-      - name: Build
+      - name: Build Purple Client
+        working-directory: ./Purple-Client-GitHub-ready
         run: gradle build
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: Purple-Client-JAR
-          path: '**/build/libs/*.jar'
+          path: Purple-Client-GitHub-ready/build/libs/*.jar
           if-no-files-found: error
