@@ -3,11 +3,17 @@
   "id": "purpleclient",
   "version": "${version}",
   "name": "Purple Client",
-  "description": "Lightweight CPS, FPS and keystrokes HUD.",
+  "description": "Purple HUD with click-per-second counter, FPS and keystrokes.",
   "environment": "client",
   "entrypoints": {
     "client": ["com.purpleclient.PurpleClient"]
   },
+  "mixins": [
+    {
+      "config": "purpleclient.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",
