@@ -15,8 +15,10 @@ public final class PurpleClient implements ClientModInitializer {
     private static final int PURPLE = 0xFFB36BFF;
     private static final int PANEL = 0xD9161022;
     private static final long CPS_WINDOW_NS = 1_000_000_000L;
-    private static final Deque<Long> LEFT_CLICKS = new ArrayDeque<>();
-    private static final Deque<Long> RIGHT_CLICKS = new ArrayDeque<>();
+    private static final Deque<Long> LEFT_CLICKS = new ArrayDeque<>(10);
+    private static final Deque<Long> RIGHT_CLICKS = new ArrayDeque<>(10);
+    private static boolean leftWasDown;
+    private static boolean rightWasDown;
 
     @Override
     public void onInitializeClient() {
@@ -26,28 +28,41 @@ public final class PurpleClient implements ClientModInitializer {
         );
     }
 
-    public static synchronized void recordMouseClick(int button, int action) {
-        if (action != GLFW.GLFW_PRESS) return;
-        long now = System.nanoTime();
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            LEFT_CLICKS.addLast(now);
-        } else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            RIGHT_CLICKS.addLast(now);
-        }
+    private static void pollMouse(long window, long now) {
+        boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+
+        if (leftDown && !leftWasDown) addClick(LEFT_CLICKS, now);
+        if (rightDown && !rightWasDown) addClick(RIGHT_CLICKS, now);
+
+        leftWasDown = leftDown;
+        rightWasDown = rightDown;
     }
 
-    private static synchronized int countRecent(Deque<Long> clicks, long now) {
+    private static void addClick(Deque<Long> clicks, long now) {
+        prune(clicks, now);
+        if (clicks.size() < 10) clicks.addLast(now);
+    }
+
+    private static void prune(Deque<Long> clicks, long now) {
         while (!clicks.isEmpty() && now - clicks.peekFirst() > CPS_WINDOW_NS) {
             clicks.removeFirst();
         }
-        return clicks.size();
+    }
+
+    private static int countRecent(Deque<Long> clicks, long now) {
+        prune(clicks, now);
+        return Math.min(10, clicks.size());
     }
 
     private static void render(GuiGraphics g, DeltaTracker tickDelta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.getWindow() == null) return;
+        if (mc.options.hideGui || !mc.isWindowActive()) return;
 
+        long window = mc.getWindow().handle();
         long now = System.nanoTime();
+        pollMouse(window, now);
+
         int leftCps = countRecent(LEFT_CLICKS, now);
         int rightCps = countRecent(RIGHT_CLICKS, now);
 
@@ -55,7 +70,6 @@ public final class PurpleClient implements ClientModInitializer {
         final int y = 9;
         final int width = 139;
         final int height = 79;
-        long window = mc.getWindow().handle();
 
         g.fill(x, y, x + width, y + height, PANEL);
         g.fill(x, y, x + width, y + 2, PURPLE);
