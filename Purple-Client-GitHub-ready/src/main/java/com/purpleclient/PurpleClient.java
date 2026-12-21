@@ -1,5 +1,8 @@
 package com.purpleclient;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -7,53 +10,42 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWMouseButtonCallback;
 
 public final class PurpleClient implements ClientModInitializer {
     private static final int PURPLE = 0xFFB36BFF;
     private static final int PANEL = 0xD9161022;
     private static final long CPS_WINDOW_NS = 1_000_000_000L;
-    private static final int CLICK_BUFFER_SIZE = 64;
-
-    private static final long[] LEFT_CLICKS = new long[CLICK_BUFFER_SIZE];
-    private static final long[] RIGHT_CLICKS = new long[CLICK_BUFFER_SIZE];
-    private static int leftWrite, rightWrite;
-    private static long hookedWindow;
-    private static GLFWMouseButtonCallback previousMouseCallback;
-    private static GLFWMouseButtonCallback installedMouseCallback;
+    private static final Deque<Long> LEFT_CLICKS = new ArrayDeque<>();
+    private static final Deque<Long> RIGHT_CLICKS = new ArrayDeque<>();
 
     @Override
     public void onInitializeClient() {
-        installedMouseCallback = GLFWMouseButtonCallback.create((window, button, action, mods) -> {
-            if (action == GLFW.GLFW_PRESS) {
-                long now = System.nanoTime();
-                if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                    LEFT_CLICKS[leftWrite] = now;
-                    leftWrite = (leftWrite + 1) % CLICK_BUFFER_SIZE;
-                } else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                    RIGHT_CLICKS[rightWrite] = now;
-                    rightWrite = (rightWrite + 1) % CLICK_BUFFER_SIZE;
-                }
-            }
-            GLFWMouseButtonCallback previous = previousMouseCallback;
-            if (previous != null) previous.invoke(window, button, action, mods);
-        });
-
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("purpleclient", "main_hud"),
             PurpleClient::render
         );
     }
 
+    public static synchronized void recordMouseClick(int button, int action) {
+        if (action != GLFW.GLFW_PRESS) return;
+        long now = System.nanoTime();
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            LEFT_CLICKS.addLast(now);
+        } else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            RIGHT_CLICKS.addLast(now);
+        }
+    }
+
+    private static synchronized int countRecent(Deque<Long> clicks, long now) {
+        while (!clicks.isEmpty() && now - clicks.peekFirst() > CPS_WINDOW_NS) {
+            clicks.removeFirst();
+        }
+        return clicks.size();
+    }
+
     private static void render(GuiGraphics g, DeltaTracker tickDelta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.getWindow() == null) return;
-
-        long window = mc.getWindow().handle();
-        if (window != hookedWindow) {
-            previousMouseCallback = GLFW.glfwSetMouseButtonCallback(window, installedMouseCallback);
-            hookedWindow = window;
-        }
 
         long now = System.nanoTime();
         int leftCps = countRecent(LEFT_CLICKS, now);
@@ -63,6 +55,7 @@ public final class PurpleClient implements ClientModInitializer {
         final int y = 9;
         final int width = 139;
         final int height = 79;
+        long window = mc.getWindow().handle();
 
         g.fill(x, y, x + width, y + height, PANEL);
         g.fill(x, y, x + width, y + 2, PURPLE);
@@ -83,16 +76,6 @@ public final class PurpleClient implements ClientModInitializer {
         drawKey(g, mc, window, "S", GLFW.GLFW_KEY_S, kx + 13, ky + 13);
         drawKey(g, mc, window, "D", GLFW.GLFW_KEY_D, kx + 26, ky + 13);
         drawKey(g, mc, window, "SPC", GLFW.GLFW_KEY_SPACE, kx + 43, ky + 13);
-    }
-
-    private static int countRecent(long[] clicks, long now) {
-        int count = 0;
-        for (long timestamp : clicks) {
-            if (timestamp != 0L && now - timestamp >= 0L && now - timestamp <= CPS_WINDOW_NS) {
-                count++;
-            }
-        }
-        return count;
     }
 
     private static void drawKey(GuiGraphics g, Minecraft mc, long window,
