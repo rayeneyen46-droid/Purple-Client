@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWMouseButtonCallback;
 
 public final class PurpleClient implements ClientModInitializer {
     private static final int PURPLE = 0xFFB36BFF;
@@ -14,14 +15,30 @@ public final class PurpleClient implements ClientModInitializer {
     private static final long CPS_WINDOW_NS = 1_000_000_000L;
     private static final int CLICK_BUFFER_SIZE = 64;
 
-    // Fixed-size buffers avoid boxing and per-click object allocation.
     private static final long[] LEFT_CLICKS = new long[CLICK_BUFFER_SIZE];
     private static final long[] RIGHT_CLICKS = new long[CLICK_BUFFER_SIZE];
     private static int leftWrite, rightWrite;
-    private static boolean previousLeft, previousRight;
+    private static long hookedWindow;
+    private static GLFWMouseButtonCallback previousMouseCallback;
+    private static GLFWMouseButtonCallback installedMouseCallback;
 
     @Override
     public void onInitializeClient() {
+        installedMouseCallback = GLFWMouseButtonCallback.create((window, button, action, mods) -> {
+            if (action == GLFW.GLFW_PRESS) {
+                long now = System.nanoTime();
+                if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                    LEFT_CLICKS[leftWrite] = now;
+                    leftWrite = (leftWrite + 1) % CLICK_BUFFER_SIZE;
+                } else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                    RIGHT_CLICKS[rightWrite] = now;
+                    rightWrite = (rightWrite + 1) % CLICK_BUFFER_SIZE;
+                }
+            }
+            GLFWMouseButtonCallback previous = previousMouseCallback;
+            if (previous != null) previous.invoke(window, button, action, mods);
+        });
+
         HudElementRegistry.addLast(
             Identifier.fromNamespaceAndPath("purpleclient", "main_hud"),
             PurpleClient::render
@@ -33,28 +50,12 @@ public final class PurpleClient implements ClientModInitializer {
         if (mc.options.hideGui || mc.getWindow() == null) return;
 
         long window = mc.getWindow().handle();
-        long now = System.nanoTime();
-
-        // Do not count clicks or held keys while Minecraft is unfocused.
-        if (mc.isWindowActive()) {
-            boolean left = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            boolean right = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
-
-            if (left && !previousLeft) {
-                LEFT_CLICKS[leftWrite] = now;
-                leftWrite = (leftWrite + 1) % CLICK_BUFFER_SIZE;
-            }
-            if (right && !previousRight) {
-                RIGHT_CLICKS[rightWrite] = now;
-                rightWrite = (rightWrite + 1) % CLICK_BUFFER_SIZE;
-            }
-            previousLeft = left;
-            previousRight = right;
-        } else {
-            previousLeft = false;
-            previousRight = false;
+        if (window != hookedWindow) {
+            previousMouseCallback = GLFW.glfwSetMouseButtonCallback(window, installedMouseCallback);
+            hookedWindow = window;
         }
 
+        long now = System.nanoTime();
         int leftCps = countRecent(LEFT_CLICKS, now);
         int rightCps = countRecent(RIGHT_CLICKS, now);
 
@@ -63,7 +64,6 @@ public final class PurpleClient implements ClientModInitializer {
         final int width = 139;
         final int height = 79;
 
-        // Compact HUD with a high-contrast accent and consistent spacing.
         g.fill(x, y, x + width, y + height, PANEL);
         g.fill(x, y, x + width, y + 2, PURPLE);
         g.fill(x, y + 2, x + 1, y + height, 0xFF7540B8);
@@ -88,7 +88,9 @@ public final class PurpleClient implements ClientModInitializer {
     private static int countRecent(long[] clicks, long now) {
         int count = 0;
         for (long timestamp : clicks) {
-            if (timestamp != 0L && now - timestamp <= CPS_WINDOW_NS) count++;
+            if (timestamp != 0L && now - timestamp >= 0L && now - timestamp <= CPS_WINDOW_NS) {
+                count++;
+            }
         }
         return count;
     }
