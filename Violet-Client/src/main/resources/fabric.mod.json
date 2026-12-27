@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "violetclient",
+  "version": "${version}",
+  "name": "Violet Client",
+  "description": "A lightweight purple PvP HUD client-side mod.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.violet.client.VioletClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
