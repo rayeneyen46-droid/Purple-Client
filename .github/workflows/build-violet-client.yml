@@ -1,4 +1,4 @@
-name: Build Violet Client
+name: Build VioletClientCheatbreaker
 
 on:
   push:
@@ -25,6 +25,12 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: Violet-Client-JAR
+          name: VioletClientCheatbreaker-JAR
           path: Violet-Client/build/libs/*.jar
+          if-no-files-found: error
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: VioletClientCheatbreaker-Source
+          path: Violet-Client/
           if-no-files-found: error
