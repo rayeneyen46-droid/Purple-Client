@@ -68,14 +68,22 @@ public final class VioletClient implements ClientModInitializer {
             boolean f9Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F9) == GLFW.GLFW_PRESS;
             if (f9Down && !wasF9Down && client.player != null) {
                 var abilities = client.player.getAbilities();
-                // Multiplayer-safe: only toggle flight when the server already grants mayfly.
-                if (abilities.mayfly) {
+                boolean singleplayer = client.hasSingleplayerServer();
+
+                // In singleplayer, allow the local player to fly even in Survival.
+                // In multiplayer, never grant mayfly locally: require server permission.
+                if (singleplayer || abilities.mayfly) {
                     if (!flyEnabled) {
+                        originalMayfly = abilities.mayfly;
                         originalFlying = abilities.flying;
+                        if (singleplayer) {
+                            abilities.mayfly = true;
+                        }
                         abilities.flying = true;
                         flyEnabled = true;
                     } else {
                         abilities.flying = originalFlying;
+                        abilities.mayfly = originalMayfly;
                         flyEnabled = false;
                     }
                     client.player.onUpdateAbilities();
@@ -83,7 +91,8 @@ public final class VioletClient implements ClientModInitializer {
             }
             wasF9Down = f9Down;
 
-            if (flyEnabled && (client.player == null || !client.player.getAbilities().mayfly)) {
+            if (flyEnabled && (client.player == null
+                    || (!client.hasSingleplayerServer() && !client.player.getAbilities().mayfly))) {
                 flyEnabled = false;
             }
         });
