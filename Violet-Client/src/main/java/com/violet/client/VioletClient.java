@@ -66,24 +66,24 @@ public final class VioletClient implements ClientModInitializer {
             wasF8Down = f8Down;
 
             boolean f9Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F9) == GLFW.GLFW_PRESS;
-            if (f9Down && !wasF9Down && client.player != null && client.hasSingleplayerServer()) {
+            if (f9Down && !wasF9Down && client.player != null) {
                 var abilities = client.player.getAbilities();
-                if (!flyEnabled) {
-                    originalMayfly = abilities.mayfly;
-                    originalFlying = abilities.flying;
-                    abilities.mayfly = true;
-                    abilities.flying = true;
-                    flyEnabled = true;
-                } else {
-                    abilities.flying = originalFlying;
-                    abilities.mayfly = originalMayfly;
-                    flyEnabled = false;
+                // Multiplayer-safe: only toggle flight when the server already grants mayfly.
+                if (abilities.mayfly) {
+                    if (!flyEnabled) {
+                        originalFlying = abilities.flying;
+                        abilities.flying = true;
+                        flyEnabled = true;
+                    } else {
+                        abilities.flying = originalFlying;
+                        flyEnabled = false;
+                    }
+                    client.player.onUpdateAbilities();
                 }
-                client.player.onUpdateAbilities();
             }
             wasF9Down = f9Down;
 
-            if (flyEnabled && (client.player == null || !client.hasSingleplayerServer())) {
+            if (flyEnabled && (client.player == null || !client.player.getAbilities().mayfly)) {
                 flyEnabled = false;
             }
         });
@@ -135,7 +135,7 @@ public final class VioletClient implements ClientModInitializer {
                     x, y + 75, leftHeld || rightHeld ? 0xFFB7FFB7 : purple, false);
                 graphics.drawString(mc.font, "F8 FPS BOOST: " + (boostEnabled ? "ON" : "OFF"),
                     x, y + 89, boostEnabled ? 0xFFB7FFB7 : purple, false);
-                graphics.drawString(mc.font, "F9 FLY (SINGLEPLAYER): " + (flyEnabled ? "ON" : "OFF"),
+                graphics.drawString(mc.font, "F9 FLY (SERVER PERMISSION): " + (flyEnabled ? "ON" : "OFF"),
                     x, y + 102, flyEnabled ? 0xFFB7FFB7 : purple, false);
             }
         );
