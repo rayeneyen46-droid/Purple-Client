@@ -1,5 +1,7 @@
 package com.violet.client;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -15,14 +17,18 @@ public final class VioletClient implements ClientModInitializer {
     private static int leftClicks;
     private static int rightClicks;
 
-    // Count actual GLFW press events instead of sampling button state once per game tick.
-    // Sampling at 20 ticks/second misses rapid clicks and can make CPS appear stuck near 1.
     private static GLFWMouseButtonCallback installedCallback;
     private static GLFWMouseButtonCallback previousCallback;
     private static long callbackWindow;
 
     private static boolean boostEnabled;
     private static boolean wasF8Down;
+    private static boolean wasF6Down;
+    private static boolean wasF7Down;
+    private static boolean leftAutoClicker;
+    private static boolean rightAutoClicker;
+    private static long nextLeftClickNanos;
+    private static long nextRightClickNanos;
     private static int previousRenderDistance = -1;
 
     @Override
@@ -43,6 +49,20 @@ public final class VioletClient implements ClientModInitializer {
                 }
                 windowStart = now;
             }
+
+            boolean f6Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F6) == GLFW.GLFW_PRESS;
+            if (f6Down && !wasF6Down) {
+                leftAutoClicker = !leftAutoClicker;
+                nextLeftClickNanos = 0L;
+            }
+            wasF6Down = f6Down;
+
+            boolean f7Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F7) == GLFW.GLFW_PRESS;
+            if (f7Down && !wasF7Down) {
+                rightAutoClicker = !rightAutoClicker;
+                nextRightClickNanos = 0L;
+            }
+            wasF7Down = f7Down;
 
             boolean f8Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F8) == GLFW.GLFW_PRESS;
             if (f8Down && !wasF8Down) {
@@ -66,10 +86,17 @@ public final class VioletClient implements ClientModInitializer {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui) return;
 
+                long handle = mc.getWindow().handle();
+                boolean canAutoClick = mc.screen == null
+                    && GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
+                if (canAutoClick) {
+                    runAutoClickers(handle);
+                }
+
                 int x = 8;
                 int y = 8;
-                int panelWidth = 142;
-                int panelHeight = 91;
+                int panelWidth = 160;
+                int panelHeight = 105;
                 int purple = 0xFFD7A6FF;
                 int brightPurple = 0xFFB45CFF;
                 int white = 0xFFFFFFFF;
@@ -83,7 +110,7 @@ public final class VioletClient implements ClientModInitializer {
                 graphics.drawString(mc.font, "VIOLETCLIENTCHEATBREAKER", x, y, purple, false);
                 graphics.drawString(mc.font, "FPS: " + mc.getFps(), x, y + 13, white, false);
                 graphics.drawString(mc.font, "L-CPS: " + leftCps + "  R-CPS: " + rightCps, x, y + 26, white, false);
-                graphics.drawString(mc.font, "CPS TARGET: 12 - 37", x, y + 39, purple, false);
+                graphics.drawString(mc.font, "CPS RANGE: 12 - 37", x, y + 39, purple, false);
 
                 drawKey(graphics, mc, x, y + 53, "W", mc.options.keyUp.isDown(), tile, brightPurple, white);
                 drawKey(graphics, mc, x + 19, y + 53, "A", mc.options.keyLeft.isDown(), tile, brightPurple, white);
@@ -92,10 +119,44 @@ public final class VioletClient implements ClientModInitializer {
                 drawKey(graphics, mc, x + 82, y + 53, "SPC", mc.options.keyJump.isDown(), tile, brightPurple, white);
                 drawKey(graphics, mc, x + 113, y + 53, "SH", mc.options.keyShift.isDown(), tile, brightPurple, white);
 
+                graphics.drawString(mc.font,
+                    "F6 LEFT: " + (leftAutoClicker ? "ON" : "OFF")
+                        + "   F7 RIGHT: " + (rightAutoClicker ? "ON" : "OFF"),
+                    x, y + 75, leftAutoClicker || rightAutoClicker ? 0xFFB7FFB7 : purple, false);
                 graphics.drawString(mc.font, "F8 FPS BOOST: " + (boostEnabled ? "ON" : "OFF"),
-                    x, y + 75, boostEnabled ? 0xFFB7FFB7 : purple, false);
+                    x, y + 89, boostEnabled ? 0xFFB7FFB7 : purple, false);
             }
         );
+    }
+
+    private static void runAutoClickers(long handle) {
+        long now = System.nanoTime();
+        if (leftAutoClicker && now >= nextLeftClickNanos) {
+            sendClick(handle, GLFW.GLFW_MOUSE_BUTTON_1);
+            nextLeftClickNanos = now + randomClickInterval();
+        }
+        if (rightAutoClicker && now >= nextRightClickNanos) {
+            sendClick(handle, GLFW.GLFW_MOUSE_BUTTON_2);
+            nextRightClickNanos = now + randomClickInterval();
+        }
+    }
+
+    private static long randomClickInterval() {
+        int cps = ThreadLocalRandom.current().nextInt(12, 38);
+        return 1_000_000_000L / cps;
+    }
+
+    private static void sendClick(long handle, int button) {
+        GLFWMouseButtonCallback target = previousCallback;
+        if (target == null || callbackWindow != handle) return;
+
+        target.invoke(handle, button, GLFW.GLFW_PRESS, 0);
+        target.invoke(handle, button, GLFW.GLFW_RELEASE, 0);
+
+        synchronized (VioletClient.class) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_1) leftClicks++;
+            if (button == GLFW.GLFW_MOUSE_BUTTON_2) rightClicks++;
+        }
     }
 
     private static void installMouseCounter(long handle) {
