@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "violetclient",
   "version": "${version}",
-  "name": "Violet Client",
-  "description": "A lightweight purple PvP HUD client-side mod.",
+  "name": "VioletClientCheatbreaker",
+  "description": "Purple PvP HUD and client-side utilities for Minecraft 1.21.11.",
   "environment": "client",
   "entrypoints": {
     "client": ["com.violet.client.VioletClient"]
