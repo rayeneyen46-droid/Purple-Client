@@ -16,17 +16,24 @@ public final class VioletClient implements ClientModInitializer {
     private static boolean wasLeftDown;
     private static boolean wasRightDown;
 
+    private static boolean boostEnabled;
+    private static boolean wasF8Down;
+    private static int previousRenderDistance = -1;
+
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.getWindow() == null) return;
+
             long handle = client.getWindow().handle();
             boolean leftDown = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_1) == GLFW.GLFW_PRESS;
             boolean rightDown = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_2) == GLFW.GLFW_PRESS;
+
             if (leftDown && !wasLeftDown) leftClicks++;
             if (rightDown && !wasRightDown) rightClicks++;
             wasLeftDown = leftDown;
             wasRightDown = rightDown;
+
             long now = System.currentTimeMillis();
             if (now - windowStart >= 1000) {
                 leftCps = leftClicks;
@@ -35,6 +42,22 @@ public final class VioletClient implements ClientModInitializer {
                 rightClicks = 0;
                 windowStart = now;
             }
+
+            // Press F8 to toggle a lightweight render-distance preset.
+            boolean f8Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F8) == GLFW.GLFW_PRESS;
+            if (f8Down && !wasF8Down) {
+                if (!boostEnabled) {
+                    previousRenderDistance = client.options.renderDistance().get();
+                    client.options.renderDistance().set(Math.min(previousRenderDistance, 8));
+                    boostEnabled = true;
+                } else {
+                    if (previousRenderDistance > 0) {
+                        client.options.renderDistance().set(previousRenderDistance);
+                    }
+                    boostEnabled = false;
+                }
+            }
+            wasF8Down = f8Down;
         });
 
         HudElementRegistry.addLast(
@@ -42,22 +65,47 @@ public final class VioletClient implements ClientModInitializer {
             (graphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui) return;
+
                 int x = 8;
                 int y = 8;
+                int panelWidth = 142;
+                int panelHeight = 91;
                 int purple = 0xFFD7A6FF;
+                int brightPurple = 0xFFB45CFF;
                 int white = 0xFFFFFFFF;
-                graphics.fill(x - 4, y - 4, x + 112, y + 66, 0x990E0718);
-                graphics.fill(x - 4, y - 4, x + 112, y - 2, 0xFF9B4DFF);
-                graphics.drawString(mc.font, "VIOLET CLIENT", x, y, purple, false);
+                int black = 0xEE080610;
+                int tile = 0xFF21152E;
+
+                graphics.fill(x - 4, y - 4, x + panelWidth, y + panelHeight, black);
+                graphics.fill(x - 4, y - 4, x + panelWidth, y - 2, brightPurple);
+                graphics.fill(x - 4, y + panelHeight - 2, x + panelWidth, y + panelHeight, 0xFF5A287D);
+
+                graphics.drawString(mc.font, "VIOLETCLIENTCHEATBREAKER", x, y, purple, false);
                 graphics.drawString(mc.font, "FPS: " + mc.getFps(), x, y + 13, white, false);
                 graphics.drawString(mc.font, "L-CPS: " + leftCps + "  R-CPS: " + rightCps, x, y + 26, white, false);
-                graphics.drawString(mc.font, key("W", mc.options.keyUp.isDown()) + " " + key("A", mc.options.keyLeft.isDown()) + " " + key("S", mc.options.keyDown.isDown()) + " " + key("D", mc.options.keyRight.isDown()), x, y + 39, purple, false);
-                graphics.drawString(mc.font, key("SPACE", mc.options.keyJump.isDown()) + "  " + key("SHIFT", mc.options.keyShift.isDown()), x, y + 52, purple, false);
+                graphics.drawString(mc.font, "CPS SCALE: 12 - 37", x, y + 39, purple, false);
+
+                drawKey(graphics, mc, x, y + 53, "W", mc.options.keyUp.isDown(), tile, brightPurple, white);
+                drawKey(graphics, mc, x + 19, y + 53, "A", mc.options.keyLeft.isDown(), tile, brightPurple, white);
+                drawKey(graphics, mc, x + 38, y + 53, "S", mc.options.keyDown.isDown(), tile, brightPurple, white);
+                drawKey(graphics, mc, x + 57, y + 53, "D", mc.options.keyRight.isDown(), tile, brightPurple, white);
+                drawKey(graphics, mc, x + 82, y + 53, "SPC", mc.options.keyJump.isDown(), tile, brightPurple, white);
+                drawKey(graphics, mc, x + 113, y + 53, "SH", mc.options.keyShift.isDown(), tile, brightPurple, white);
+
+                graphics.drawString(mc.font, "F8 FPS BOOST: " + (boostEnabled ? "ON" : "OFF"),
+                    x, y + 75, boostEnabled ? 0xFFB7FFB7 : purple, false);
             }
         );
     }
 
-    private static String key(String label, boolean down) {
-        return down ? "[" + label + "]" : label;
+    private static void drawKey(net.minecraft.client.gui.GuiGraphics graphics, Minecraft mc,
+                                int x, int y, String label, boolean down,
+                                int tile, int active, int text) {
+        int background = down ? active : tile;
+        graphics.fill(x, y, x + 17, y + 16, background);
+        graphics.fill(x, y + 14, x + 17, y + 16, down ? 0xFFFFFFFF : 0xFF5A287D);
+        int textWidth = mc.font.width(label);
+        graphics.drawString(mc.font, label, x + (17 - textWidth) / 2, y + 4,
+            down ? 0xFF100818 : text, false);
     }
 }
