@@ -1,12 +1,14 @@
-# Violet Client
+# VioletClientCheatbreaker
 
-Client-side Fabric HUD starter for Minecraft Java 1.21.11.
+Client-side Fabric utility/HUD mod for Minecraft Java 1.21.11.
 
-## Features
-- Purple HUD panel
-- FPS counter
-- Left/right CPS counter (polls mouse-button transitions)
+## Included
+- Purple Violet HUD panel
+- Live FPS counter
+- Left/right CPS counter
 - W/A/S/D, Space and Shift keystrokes
+
+This project is a client-side HUD/utility mod. It does not bypass server bans, kicks, anti-cheat, or access controls.
 
 ## Requirements
 - Minecraft Java 1.21.11
@@ -15,9 +17,8 @@ Client-side Fabric HUD starter for Minecraft Java 1.21.11.
 - Fabric API 0.141.1+1.21.11
 
 ## Build
-Run `gradle build` from this folder with Gradle 8.14+ installed. The remapped mod jar should be in `build/libs/`.
+Run `gradle build` from this folder. The mod JAR is written to `build/libs/`.
 
-This source package has not been compiled or tested in a Minecraft runtime. Build and test it before using it in a live game. Install the resulting JAR (not this ZIP) in `.minecraft/mods` alongside Fabric API.
+Install the resulting JAR (not the source ZIP) into `.minecraft/mods` alongside Fabric API.
 
-
-Build workflow: `.github/workflows/build-violet-client.yml`.
+GitHub Actions workflow: `.github/workflows/build-violet-client.yml`.
