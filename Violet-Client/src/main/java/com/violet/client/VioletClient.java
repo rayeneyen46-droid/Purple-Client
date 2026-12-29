@@ -23,10 +23,6 @@ public final class VioletClient implements ClientModInitializer {
 
     private static boolean boostEnabled;
     private static boolean wasF8Down;
-    private static boolean wasF6Down;
-    private static boolean wasF7Down;
-    private static boolean leftAutoClicker;
-    private static boolean rightAutoClicker;
     private static long nextLeftClickNanos;
     private static long nextRightClickNanos;
     private static int previousRenderDistance = -1;
@@ -49,20 +45,6 @@ public final class VioletClient implements ClientModInitializer {
                 }
                 windowStart = now;
             }
-
-            boolean f6Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F6) == GLFW.GLFW_PRESS;
-            if (f6Down && !wasF6Down) {
-                leftAutoClicker = !leftAutoClicker;
-                nextLeftClickNanos = 0L;
-            }
-            wasF6Down = f6Down;
-
-            boolean f7Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F7) == GLFW.GLFW_PRESS;
-            if (f7Down && !wasF7Down) {
-                rightAutoClicker = !rightAutoClicker;
-                nextRightClickNanos = 0L;
-            }
-            wasF7Down = f7Down;
 
             boolean f8Down = GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_F8) == GLFW.GLFW_PRESS;
             if (f8Down && !wasF8Down) {
@@ -119,10 +101,12 @@ public final class VioletClient implements ClientModInitializer {
                 drawKey(graphics, mc, x + 82, y + 53, "SPC", mc.options.keyJump.isDown(), tile, brightPurple, white);
                 drawKey(graphics, mc, x + 113, y + 53, "SH", mc.options.keyShift.isDown(), tile, brightPurple, white);
 
+                boolean leftHeld = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_1) == GLFW.GLFW_PRESS;
+                boolean rightHeld = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_2) == GLFW.GLFW_PRESS;
                 graphics.drawString(mc.font,
-                    "F6 LEFT: " + (leftAutoClicker ? "ON" : "OFF")
-                        + "   F7 RIGHT: " + (rightAutoClicker ? "ON" : "OFF"),
-                    x, y + 75, leftAutoClicker || rightAutoClicker ? 0xFFB7FFB7 : purple, false);
+                    "HOLD LEFT: " + (leftHeld ? "ACTIVE" : "READY")
+                        + "   RIGHT: " + (rightHeld ? "ACTIVE" : "READY"),
+                    x, y + 75, leftHeld || rightHeld ? 0xFFB7FFB7 : purple, false);
                 graphics.drawString(mc.font, "F8 FPS BOOST: " + (boostEnabled ? "ON" : "OFF"),
                     x, y + 89, boostEnabled ? 0xFFB7FFB7 : purple, false);
             }
@@ -131,13 +115,21 @@ public final class VioletClient implements ClientModInitializer {
 
     private static void runAutoClickers(long handle) {
         long now = System.nanoTime();
-        if (leftAutoClicker && now >= nextLeftClickNanos) {
+        boolean leftHeld = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_1) == GLFW.GLFW_PRESS;
+        boolean rightHeld = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_2) == GLFW.GLFW_PRESS;
+
+        if (leftHeld && now >= nextLeftClickNanos) {
             sendClick(handle, GLFW.GLFW_MOUSE_BUTTON_1);
             nextLeftClickNanos = now + randomClickInterval();
+        } else if (!leftHeld) {
+            nextLeftClickNanos = 0L;
         }
-        if (rightAutoClicker && now >= nextRightClickNanos) {
+
+        if (rightHeld && now >= nextRightClickNanos) {
             sendClick(handle, GLFW.GLFW_MOUSE_BUTTON_2);
             nextRightClickNanos = now + randomClickInterval();
+        } else if (!rightHeld) {
+            nextRightClickNanos = 0L;
         }
     }
 
